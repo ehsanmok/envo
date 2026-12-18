@@ -55,13 +55,27 @@ var port = getenv_or("PORT", "8080") # String
 
 ## Installation
 
+Add `envo` from [mojo-forge](https://prefix.dev/channels/mojo-forge) to your project's `pixi.toml`:
+
 ```toml
-# pixi.toml
+[workspace]
+channels = [
+  "https://prefix.dev/mojo-forge",
+  "https://conda.modular.com/max",
+  "https://prefix.dev/conda-forge",
+]
+
 [dependencies]
-envo = { git = "https://github.com/ehsanmok/envo.git", tag = "v0.2.2" }
+envo = ">=0.2.3,<0.3"
 ```
 
-For the latest development version:
+Then run:
+
+```bash
+pixi install
+```
+
+For the latest development version from git (requires `preview = ["pixi-build"]` under `[workspace]`):
 
 ```toml
 [dependencies]
