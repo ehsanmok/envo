@@ -1,110 +1,151 @@
-# envo
+<p align="center">
+  <img src="docs/favicon.svg" alt="envo logo" width="104" height="104">
+</p>
 
-[![CI](https://github.com/ehsanmok/envo/actions/workflows/ci.yml/badge.svg)](https://github.com/ehsanmok/envo/actions)
-[![Docs](https://github.com/ehsanmok/envo/actions/workflows/docs.yaml/badge.svg)](https://ehsanmok.github.io/envo)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+<h1 align="center">envo</h1>
 
-Typed config loading from env vars, TOML, and CLI for Mojo.
+<p align="center">
+  <a href="https://prefix.dev/channels/mojo-forge/packages/envo"><img src="https://img.shields.io/badge/mojo--forge-v1.0.0-10b981?style=flat-square" alt="mojo-forge v1.0.0"></a>
+  <a href="https://github.com/ehsanmok/envo/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ehsanmok/envo/ci.yml?branch=main&label=CI&style=flat-square" alt="CI"></a>
+  <a href="https://ehsanmok.github.io/envo/"><img src="https://img.shields.io/github/actions/workflow/status/ehsanmok/envo/docs.yaml?branch=main&label=docs&style=flat-square" alt="Docs"></a>
+  <a href="https://docs.modular.com/mojo/"><img src="https://img.shields.io/badge/Mojo-1.3%2B-6366f1?style=flat-square" alt="Mojo 1.3+"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-eab308?style=flat-square" alt="License: MIT"></a>
+</p>
 
-`envo` composes [`morph`](https://github.com/ehsanmok/morph)'s TOML and
-CLI parsing with a single libc `getenv(3)` FFI call to give you layered,
-typed configuration with zero boilerplate.
-
-## Precedence
-
-```
-CLI args   --port 9090      (highest)
-env vars   PORT=9090
-TOML file  port = 8080      (lowest)
-```
-
-## Quick Start
+<p align="center">
+  Typed environment variables, <code>.env</code> interpolation, redacted secrets, and layered configuration for Mojo 1.3+.<br>
+  Overlays struct defaults, TOML/YAML/JSON files, profiles, <code>.env</code> chains, OS env + <code>*_FILE</code> secrets, CLI flags, and validation.<br>
+  Guides and API reference at <a href="https://ehsanmok.github.io/envo/">ehsanmok.github.io/envo</a>.
+</p>
 
 ```mojo
-from envo import load_config
+from envo import Envo, Secret, Validatable, Validator, getenv_as_or
+
 
 @fieldwise_init
-struct ServerConfig(Defaultable, Movable):
+struct DbConfig(Copyable, Defaultable, Movable, Validatable):
     var host: String
-    var port: Int
-    var debug: Bool
+    var port: UInt16
+    var password: Secret
+
     def __init__(out self):
-        self.host = "localhost"
-        self.port = 8080
+        self.host = "127.0.0.1"
+        self.port = 5432
+        self.password = Secret()
+
+    def validate(self, mut v: Validator):
+        v.check_non_empty("host", self.host)
+        v.check_range("port", Int(self.port), 1, 65535)
+
+
+@fieldwise_init
+struct AppConfig(Copyable, Defaultable, Movable, Validatable):
+    var name: String
+    var debug: Bool
+    var db: DbConfig
+
+    def __init__(out self):
+        self.name = "my-service"
         self.debug = False
+        self.db = DbConfig()
 
-var cfg = load_config[ServerConfig]("config.toml")
-# PORT=9090 in environment -> cfg.port == 9090
-# --debug on CLI -> cfg.debug == True
+    def validate(self, mut v: Validator):
+        v.check_non_empty("name", self.name)
+
+
+def main() raises:
+    var workers = getenv_as_or[Int]("WORKERS", 4)
+
+    var loader = Envo[AppConfig]()
+    loader.with_profile("config.toml", profile_env="APP_ENV", base_required=False)
+    loader.with_dotenv_file(".env", required=False)
+    loader.with_env[prefix="APP_"]()
+    var cfg = loader^.build_validated()
+
+    print(cfg.name, workers, cfg.db.host, cfg.db.port, cfg.db.password)  # [REDACTED]
 ```
 
-With explicit CLI args:
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/config-precedence.dark.excalidraw.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/diagrams/config-precedence.excalidraw.svg">
+    <img src="docs/diagrams/config-precedence.excalidraw.svg" alt="envo v1.0.0 layered configuration precedence" width="760">
+  </picture>
+</p>
 
-```mojo
-var cfg = load_config[ServerConfig]("config.toml", args=argv())
-```
+## What envo provides
 
-Low-level env var access:
+`envo` is written in pure Mojo 1.3+ on top of [`morph v1.0`](https://github.com/ehsanmok/morph) with no C build steps or code generation. Compile-time struct introspection runs through `reflect[T]` and retroactive `__extension` conformances. Packages build on `linux-64` and `osx-arm64`.
 
-```mojo
-from envo import getenv, getenv_or
+- `envo.env` covers raw and non-empty reads (`getenv`, `getenv_raw`, `getenv_or`, `require_env`, `has_env`, `setenv`, `unsetenv`, `environ`), strict typed readers (`getenv_as[T]`, `getenv_as_or[T]`, `require_env_as[T]`) through `EnvValue`, and the `ScopedEnv` context manager for test isolation. Built-in `EnvValue` conformances include `String`, `Bool`, all `SIMD` scalar and vector widths (`Int`, `UInt`, `Int8` to `Int64`, `UInt8` to `UInt64`, `Float16`/`Float32`/`Float64`), `Optional[T]`, `List[T]`, and `Secret`.
+- `envo.dotenv` includes a pure-Mojo `.env` parser, interpolator (`$VAR`, `${VAR}`, `${VAR:-default}`, `${VAR-default}`, `${VAR:?message}`), process loader (`load_dotenv`, `load_dotenv_chain`), and struct emitter (`to_dotenv`, `to_dotenv_file`).
+- `envo.secret` adds `Secret`, which always prints `[REDACTED]` in `Writable` and `morph` encoders, exposes `.expose()` and `Secret.from_file(path)`, and resolves Docker and Kubernetes `*_FILE` environment variables automatically.
+- `envo.loader` provides one-shot `load_config[T]` (`.toml`, `.yaml`/`.yml`, `.json`, `.env`), `from_env[T]`, `from_dotenv[T]`, and the `Envo[T]` builder with environment profiles (`config.prod.toml`), `.env` chains, nested structs (`APP_DB__PORT`, `--db.port=5432`), CLI flags (`--flag=val`, `--no-flag`, `-vf`), and recursive `Validatable` checks via `build_validated()`.
+- `envo.introspect` derives `describe_env[T]`, `.env.example` templates (`env_template[T]`), and aligned CLI and env help tables (`env_help[T]`) from your config struct at compile time.
 
-var home = getenv("HOME")             # Optional[String]
-var port = getenv_or("PORT", "8080") # String
-```
+## Install
 
-## Installation
-
-Add `envo` from [mojo-forge](https://prefix.dev/channels/mojo-forge) to your project's `pixi.toml`:
+Add `envo` from [mojo-forge](https://prefix.dev/channels/mojo-forge/packages/envo) to your `pixi.toml`:
 
 ```toml
 [workspace]
 channels = [
   "https://prefix.dev/mojo-forge",
   "https://conda.modular.com/max",
-  "https://prefix.dev/conda-forge",
+  "conda-forge",
 ]
+platforms = ["linux-64", "osx-arm64"]
 
 [dependencies]
-envo = ">=0.2.3,<0.3"
+mojo = ">=1.3.0,<2.0.0"
+envo = ">=1.0.0,<2.0.0"
 ```
-
-Then run:
 
 ```bash
 pixi install
 ```
 
-For the latest development version from git (requires `preview = ["pixi-build"]` under `[workspace]`):
+Requires [pixi](https://pixi.sh). To track `main` directly from git, add `preview = ["pixi-build"]` under `[workspace]` and use:
 
 ```toml
 [dependencies]
 envo = { git = "https://github.com/ehsanmok/envo.git", branch = "main" }
 ```
 
-## Field name mapping
+## Field mapping
 
-| Struct field | Env var    | CLI flag      |
-|------------- |----------- |-------------- |
-| `host`       | `HOST`     | `--host`      |
-| `db_url`     | `DB_URL`   | `--db-url`    |
-| `max_conns`  | `MAX_CONNS`| `--max-conns` |
+With `prefix="APP_"` and the default nested separator `"__"`:
 
-## Supported field types
+| Struct field | Config file key | Env var | CLI flag |
+| :--- | :--- | :--- | :--- |
+| `host` | `host` | `APP_HOST` | `--host` |
+| `max_conns` | `max_conns` | `APP_MAX_CONNS` | `--max-conns` |
+| `db.port` | `[db] port` | `APP_DB__PORT` | `--db.port` |
+| `db.password` | `[db] password` | `APP_DB__PASSWORD` / `APP_DB__PASSWORD_FILE` | `--db.password` |
 
-`String`, `Int`, `Int64`, `Bool`, `Float64`, `Float32`,
-`Optional[String]`, `Optional[Int]`, `Optional[Float64]`, `Optional[Bool]`,
-`List[String]`, `List[Int]`
+## Documentation
 
-Full API reference: [ehsanmok.github.io/envo](https://ehsanmok.github.io/envo)
+| Guide | Topics |
+| :--- | :--- |
+| [Overview](docs/index.md) | Package layout and capabilities |
+| [Getting started](docs/getting-started.md) | Installation from `mojo-forge`, five-minute tour, and local commands |
+| [1. Env vars and .env files](docs/tutorial/01-env-and-dotenv.md) | `getenv_as`, custom `EnvValue`, `ScopedEnv`, `.env` interpolation, `load_dotenv` |
+| [2. Layered config, secrets, and validation](docs/tutorial/02-layered-config.md) | `Envo[T]`, profiles, nested structs, `Secret` and `*_FILE`, `Validatable`, `env_template` and `env_help` |
+| [Examples](docs/examples.md) | Catalog of all 5 runnable examples and Pixi tasks |
+| [Migrating from v0.2 to v1.0](docs/migration-v1.md) | Upgrade checklist from `v0.2.3` to `v1.0.0` |
+
+## Examples
+
+Run all 5 examples with `pixi run examples`, or individual tasks (`pixi run example` through `pixi run example-profiles`). See [`docs/examples.md`](docs/examples.md) for the catalog covering typed env reads, `.env` interpolation, layered `Envo[T]` config, `Secret` redaction and `*_FILE` mounts, validation, profiles, and `.env.example` generation.
 
 ## Development
 
 ```bash
-pixi run tests     # run all tests
-pixi run example   # run example
-pixi run bench     # run benchmarks
-pixi run -e dev docs  # build and open docs
+pixi run tests          # all 5 test suites + all 5 runnable examples
+pixi run examples       # run all 5 examples
+pixi run bench          # build (-O3) and run benchmarks
+pixi run -e dev format  # format with mojo format
+pixi run -e dev docs    # preview mojodoc documentation locally
 ```
 
 ## License

@@ -1,0 +1,45 @@
+[site]
+title = "envo: Typed Environment, .env, Secrets, and Layered Config for Mojo"
+description = "Typed process environment readers, .env interpolation, redacted secrets, and layered configuration across TOML, YAML, JSON, .env, OS env, and CLI for Mojo 1.3+."
+repository = "https://github.com/ehsanmok/envo"
+
+[theme]
+accent = "#10b981"
+mode = "auto"
+logo = "docs/logo.svg"
+favicon = "docs/favicon.svg"
+custom_css = "docs/brand.css"
+footer = "envo v1.0.0 · MIT"
+
+[nav]
+order = [
+  "env",
+  "dotenv",
+  "loader",
+  "secret",
+  "introspect",
+]
+links = [
+  "Getting Started|/docs/getting-started/index.html",
+  "Tutorial|/docs/tutorial/01-env-and-dotenv/index.html",
+  "Examples|/docs/examples/index.html",
+]
+
+[pages]
+dir = "docs"
+title = "Docs"
+sections = ["Getting Started", "Tutorial", "Reference"]
+
+[llms]
+enabled = true
+summary = "Typed environment variable, .env, redacted secret, and layered configuration library for Mojo 1.3+ built on morph v1.0. Combines struct defaults, TOML/YAML/JSON files, profile overrides, .env interpolation, OS env + *_FILE secret mounts, CLI flags, and recursive validation."
+notes = """
+Inside a clone of envo, pass `-I .` (`pixi run mojo -I . file.mojo` or `pixi run tests`).
+Rules:
+(1) Import everyday APIs directly from `envo`: `from envo import Envo, Secret, ScopedEnv, EnvValue, Validatable, Validator, load_config, from_env, from_dotenv, getenv, getenv_as, getenv_as_or, require_env, require_env_as, parse_dotenv, load_dotenv, env_template, env_help`.
+(2) `getenv` treats empty env vars as absent (`None`) so empty values never clobber lower config layers; use `getenv_raw` or `has_env` to distinguish unset from `""`.
+(3) `getenv_as[T]`, `getenv_as_or[T]`, and `require_env_as[T]` support `String`, `Bool`, all `SIMD` scalar and vector types (`Int`, `UInt`, `Int8`..`Int64`, `UInt8`..`UInt64`, `Float16`/`Float32`/`Float64`), `Optional[T]`, `List[T]`, `Secret`, and any custom struct conforming to `EnvValue`.
+(4) `Envo[T]` overlays TOML, YAML, JSON, profile files (`with_profile`), `.env` chains (`with_dotenv_profile`), OS environment variables (plus Docker/Kubernetes `*_FILE` secrets), and CLI flags (`--nested.field`, `--no-flag`, `-vf`), and validates recursively with `build_validated()`.
+(5) `Secret` formats as `[REDACTED]` in `Writable` and `morph` encoders; call `.expose()` explicitly to read the raw value.
+(6) Use `ScopedEnv` context managers in tests so temporary env changes unwind cleanly even when an assertion fails.
+"""

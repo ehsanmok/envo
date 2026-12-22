@@ -1,29 +1,28 @@
 """Typed environment variables, `.env` loading, redacted secrets, and layered config for Mojo 1.3+.
 
-`envo` composes `morph v1.0`'s compile-time reflection, TOML/YAML/JSON parsers,
-and recursive validator with dedicated process-environment ergonomics:
+`envo` builds on `morph v1.0` reflection, TOML/YAML/JSON parsers, and recursive
+validation to add process-environment tooling:
 
-- **Typed environment readers** (`envo.env`): `getenv`, `getenv_raw`,
-  `getenv_or`, `require_env`, `has_env`, `setenv`, `unsetenv`, `environ`,
-  `EnvValue` (retroactively extended onto `String`, `Bool`, all `SIMD` scalar
-  and vector widths, `Optional[T]`, `List[T]`), `getenv_as`, `getenv_as_or`,
-  `require_env_as`, and the `ScopedEnv` context manager for isolated tests.
-- **Redacted secrets** (`envo.secret`): `Secret` always formats as `[REDACTED]`
-  while exposing `.expose()` and `Secret.from_file(path)`, plus automatic
-  `*_FILE` Docker/Kubernetes secret resolution in env layers.
-- **Full `.env` support** (`envo.dotenv`): `parse_dotenv`, `parse_dotenv_file`,
-  `load_dotenv`, `load_dotenv_chain`, `to_dotenv`, and `to_dotenv_file` with
-  BOM, `export`, multiline quotes, and `${VAR:-default}` / `${VAR:?err}`
+- `envo.env`: `getenv`, `getenv_raw`, `getenv_or`, `require_env`, `has_env`,
+  `setenv`, `unsetenv`, `environ`, `EnvValue` (retroactively extended onto
+  `String`, `Bool`, all `SIMD` scalar and vector widths, `Optional[T]`,
+  `List[T]`), `getenv_as`, `getenv_as_or`, `require_env_as`, and `ScopedEnv`
+  for test isolation.
+- `envo.secret`: `Secret` always prints `[REDACTED]` while exposing `.expose()`
+  and `Secret.from_file(path)`, plus automatic `*_FILE` Docker and Kubernetes
+  secret resolution in env layers.
+- `envo.dotenv`: `parse_dotenv`, `parse_dotenv_file`, `load_dotenv`,
+  `load_dotenv_chain`, `to_dotenv`, and `to_dotenv_file` with UTF-8 BOM,
+  `export`, multiline quotes, and `${VAR:-default}` / `${VAR:?err}`
   interpolation.
-- **Layered typed config** (`envo.loader`): one-shot `load_config[T]`,
-  `from_env[T]`, `from_dotenv[T]`, and the fluent `Envo[T]` builder overlaying
-  defaults, TOML/YAML/JSON files, environment profiles, `.env` chains, OS env
-  vars, CLI flags (`--nested.field`, `--no-flag`, `-vf`), and recursive
-  `Validatable` checks.
-- **Compile-time introspection** (`envo.introspect`): `describe_env[T]`,
-  `env_template[T]` (`.env.example` generator), and `env_help[T]`.
+- `envo.loader`: one-shot `load_config[T]`, `from_env[T]`, `from_dotenv[T]`,
+  and the `Envo[T]` builder overlaying defaults, TOML/YAML/JSON files,
+  environment profiles, `.env` chains, OS env vars, CLI flags
+  (`--nested.field`, `--no-flag`, `-vf`), and recursive `Validatable` checks.
+- `envo.introspect`: `describe_env[T]`, `env_template[T]` (`.env.example`
+  generator), and `env_help[T]`.
 
-## Quick Start
+## Quick start
 
 ```mojo
 from envo import Envo, Secret, Validatable, Validator, load_config

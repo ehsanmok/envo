@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none" role="img" aria-label="envo logo">
+  <defs>
+    <linearGradient id="bg" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f231e"/>
+      <stop offset="55%" stop-color="#091513"/>
+      <stop offset="100%" stop-color="#050b0a"/>
+    </linearGradient>
+
+    <linearGradient id="rim" x1="14" y1="8" x2="114" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6ee7b7" stop-opacity="0.8"/>
+      <stop offset="50%" stop-color="#10b981" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#22d3ee" stop-opacity="0.72"/>
+    </linearGradient>
+
+    <radialGradient id="glow" cx="50%" cy="46%" r="44%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.3"/>
+      <stop offset="65%" stop-color="#22d3ee" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#091513" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="layerTop" x1="22" y1="18" x2="106" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#a7f3d0"/>
+      <stop offset="48%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+
+    <linearGradient id="layerMid" x1="22" y1="46" x2="106" y2="86" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#67e8f9"/>
+      <stop offset="55%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+
+    <linearGradient id="layerBot" x1="22" y1="68" x2="106" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#065f46"/>
+    </linearGradient>
+
+    <filter id="softGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="2.4" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Rounded squircle tile -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#glow)"/>
+  <rect x="5" y="5" width="118" height="118" rx="27" stroke="url(#rim)" stroke-width="2.2"/>
+
+  <!-- Bottom layer: Struct defaults / config files -->
+  <polygon
+    points="64,66 106,84 64,103 22,84"
+    fill="url(#layerBot)"
+    fill-opacity="0.34"
+    stroke="#34d399"
+    stroke-opacity="0.72"
+    stroke-width="3"
+    stroke-linejoin="round"
+  />
+
+  <!-- Middle layer: .env & process environment -->
+  <polygon
+    points="64,45 106,64 64,83 22,64"
+    fill="url(#layerMid)"
+    fill-opacity="0.52"
+    stroke="#67e8f9"
+    stroke-opacity="0.88"
+    stroke-width="3"
+    stroke-linejoin="round"
+  />
+
+  <!-- Top layer: CLI override & validated config -->
+  <polygon
+    points="64,23 106,42 64,61 22,42"
+    fill="url(#layerTop)"
+    fill-opacity="0.95"
+    stroke="#d1fae5"
+    stroke-width="3"
+    stroke-linejoin="round"
+    filter="url(#softGlow)"
+  />
+
+  <!-- Bright inner facet diamond -->
+  <polygon
+    points="64,33 83,42 64,51 45,42"
+    fill="#ecfdf5"
+    fill-opacity="0.95"
+  />
+  <polygon
+    points="64,37 74,42 64,47 54,42"
+    fill="#059669"
+  />
+</svg>
