@@ -1,11 +1,8 @@
-"""Envo usage examples -- layered typed config loading."""
+"""Envo quick-start example -- layered typed config loading."""
 
-from envo import load_config, getenv, getenv_or
+from std.collections import List
 
-
-# ---------------------------------------------------------------------------
-# Config struct definition
-# ---------------------------------------------------------------------------
+from envo import ScopedEnv, getenv, getenv_as_or, getenv_or, load_config
 
 
 @fieldwise_init
@@ -13,7 +10,7 @@ struct ServerConfig(Defaultable, Movable, Writable):
     """Server configuration loaded from TOML, env vars, and CLI."""
 
     var host: String
-    var port: Int
+    var port: UInt16
     var debug: Bool
     var max_conns: Int
     var db_url: String
@@ -42,46 +39,27 @@ struct ServerConfig(Defaultable, Movable, Writable):
 
 
 def main() raises:
-    # --- 1. Raw env var access -------------------------------------------
-    print("=== Raw env var access ===")
+    print("=== Raw & typed env access ===")
     var home = getenv("HOME")
     if home:
         print("HOME =", home.value())
-    else:
-        print("HOME not set")
+    print("PORT (default) =", getenv_or("PORT", "8080"))
+    print("WORKERS (typed) =", getenv_as_or[Int]("WORKERS", 4))
 
-    var port_str = getenv_or("PORT", "8080")
-    print("PORT (or default) =", port_str)
-
-    # --- 2. Load from TOML (base) ----------------------------------------
-    print("\n=== Load from TOML file ===")
+    print("\n=== Layered load_config (TOML < env < CLI) ===")
     var toml_content = """host = "db.internal"
 port = 5432
 debug = false
 max_conns = 50
 db_url = "postgres://db.internal/prod"
 """
-    with open("/tmp/envo_example.toml", "w") as f:
+    var cfg_path = "/tmp/envo_example.toml"
+    with open(cfg_path, "w") as f:
         f.write(toml_content)
 
-    var cfg = load_config[ServerConfig]("/tmp/envo_example.toml")
-    print("From TOML:", cfg)
-
-    # --- 3. Env var overrides (simulated by CLI args instead, since we  ---
-    #        cannot reliably setenv in examples without FFI imports)       ---
-    print("\n=== CLI argument overrides ===")
-    var args = List[String]()
-    args.append("--host")
-    args.append("api.prod.example.com")
-    args.append("--port")
-    args.append("443")
-    args.append("--debug")
-
-    var cfg2 = load_config[ServerConfig]("/tmp/envo_example.toml", args=args^)
-    print("After CLI overrides:", cfg2)
-
-    # --- 4. Precedence summary -------------------------------------------
-    print(
-        "\nPrecedence (highest to lowest): CLI > env vars > TOML file > struct"
-        " defaults"
-    )
+    with ScopedEnv("PORT", "9090"):
+        var args = List[String]()
+        args.append("--host=api.prod.example.com")
+        args.append("--debug")
+        var cfg = load_config[ServerConfig](cfg_path, args=args^)
+        print("Resolved:", cfg)
