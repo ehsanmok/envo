@@ -6,6 +6,11 @@ on:
     paths-ignore:
       - 'README.md'
       - 'LICENSE'
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - 'README.md'
+      - 'LICENSE'
   workflow_dispatch:
 
 permissions:
@@ -14,7 +19,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: "pages"
   cancel-in-progress: false
 
 jobs:
@@ -26,14 +31,17 @@ jobs:
       - name: Setup Pixi
         uses: prefix-dev/setup-pixi@v0.11.2
         with:
-          environments: dev
           # Pinned so CI is reproducible; bump together with the setup-pixi action.
           pixi-version: v0.83.0
+          environments: dev
           cache: false
           post-cleanup: false
 
-      - name: Build docs
+      - name: Generate docs with mojodoc
         run: pixi run -e dev docs-build
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v6
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
@@ -41,6 +49,7 @@ jobs:
           path: target/doc
 
   deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     needs: build
     runs-on: ubuntu-22.04
     environment:
