@@ -1,134 +1,212 @@
 ---
-title: "2. Layered config, secrets, and validation"
+title: "2. Layered config"
 section: Tutorial
 order: 2
-summary: Compose TOML/YAML/JSON files, environment profiles, .env chains, OS env + *_FILE secrets, CLI flags, recursive Validatable checks, and .env.example generation.
+summary: Fill a typed struct from defaults, config files, .env text, environment variables and CLI flags.
 ---
 
-# Layered config, secrets, and validation
+# 2. Layered config
 
-`Envo[T]` populates a typed Mojo struct by applying partial overrides in order. Each layer updates only the keys it specifies, keeping nested defaults from earlier layers intact.
+A service usually takes settings from several places, and each place should override only what it mentions. `Envo[T]` starts from your struct's defaults and applies one layer per `with_*` call.
 
 ![envo layered configuration precedence](../diagrams/config-precedence.excalidraw.svg)
 
-## Field name mapping
+## A struct and three layers
 
-Compile-time reflection maps each struct field across config files, environment variables, and CLI flags (shown with `prefix="APP_"` and default `separator="__"`):
+A config struct needs `Defaultable` and `Movable`. Its `__init__` holds the defaults. Nested structs work the same way.
 
-| Struct field | Config file key | Env var | CLI flag |
-| :--- | :--- | :--- | :--- |
-| `host` | `host` | `APP_HOST` | `--host` |
-| `max_conns` | `max_conns` | `APP_MAX_CONNS` | `--max-conns` |
-| `db.port` | `[db] port` | `APP_DB__PORT` | `--db.port` |
-| `db.pool_size` | `[db] pool_size` | `APP_DB__POOL_SIZE` | `--db.pool-size` |
-
-## Building a layered configuration with `Envo[T]`
-
-Define nested config structs with `@fieldwise_init`, `Defaultable`, `Movable`, and (optionally) `Validatable`:
+The layers below are in memory so the program runs anywhere.
 
 ```mojo
-from std.collections import List, Optional
-from envo import Envo, Secret, Validatable, Validator
+from std.collections import Dict, List
+
+from envo import Envo
 
 
 @fieldwise_init
-struct DbConfig(Copyable, Defaultable, Movable, Validatable):
+struct DbConfig(Copyable, Defaultable, Movable):
     var host: String
     var port: UInt16
     var pool_size: Int
-    var password: Secret
 
     def __init__(out self):
         self.host = "127.0.0.1"
         self.port = 5432
         self.pool_size = 16
-        self.password = Secret()
-
-    def validate(self, mut v: Validator):
-        v.check_non_empty("host", self.host)
-        v.check_range("port", Int(self.port), 1, 65535)
-        v.check_range("pool_size", self.pool_size, 1, 256)
 
 
 @fieldwise_init
-struct AppConfig(Copyable, Defaultable, Movable, Validatable):
+struct AppConfig(Defaultable, Movable):
     var name: String
     var debug: Bool
-    var tags: List[String]
-    var timeout_sec: Optional[Float64]
+    var max_conns: Int
     var db: DbConfig
 
     def __init__(out self):
         self.name = "billing-api"
         self.debug = False
-        self.tags = List[String]()
-        self.timeout_sec = None
+        self.max_conns = 100
         self.db = DbConfig()
 
-    def validate(self, mut v: Validator):
-        v.check_non_empty("name", self.name)
 
+def main() raises:
+    var env = Dict[String, String]()
+    env["APP_DB__PORT"] = "6432"
+    var args = List[String]()
+    args.append("--db.pool-size=32")
 
-def load_app_config(cli_args: List[String]) raises -> AppConfig:
     var loader = Envo[AppConfig]()
-    loader.with_profile("config.toml", profile_env="APP_ENV", base_required=False)
-    loader.with_dotenv_profile[prefix="APP_"](dir=".", profile_env="APP_ENV")
-    loader.with_env[prefix="APP_"]()
-    loader.with_cli(cli_args)
-    return loader^.build_validated()
+    loader.with_toml('debug = true\n\n[db]\nhost = "db.local"\nport = 7000\n')
+    loader.with_env_dict[prefix="APP_"](env)
+    loader.with_cli(args)
+    var cfg = loader^.build()
+
+    print("name:     ", cfg.name)
+    print("debug:    ", cfg.debug)
+    print("max_conns:", cfg.max_conns)
+    print("db.host:  ", cfg.db.host)
+    print("db.port:  ", cfg.db.port)
+    print("db.pool:  ", cfg.db.pool_size)
 ```
 
-### How each layer works
+<!-- output -->
+```text
+name:      billing-api
+debug:     True
+max_conns: 100
+db.host:   db.local
+db.port:   6432
+db.pool:   32
+```
 
-- `with_file(path, required=True)` detects `.toml`, `.yaml`/`.yml`, `.json`, and `.env` by filename or extension. For in-memory strings in unit tests, use `with_toml`, `with_yaml`, `with_json`, or `with_dotenv`.
-- `with_profile("config.toml", profile_env="APP_ENV")` loads `config.toml` and, when `APP_ENV=prod` is set (or `default_profile="dev"` is passed), overlays `config.prod.toml` if it exists.
-- `with_dotenv_profile[prefix="APP_"](dir=".", profile_env="APP_ENV")` overlays `.env`, `.env.{profile}`, and `.env.local` in order, skipping missing files.
-- `with_env[prefix="APP_"]()` reads process env vars (and `*_FILE` secret mounts when `allow_file_suffix=True`, the default). Use `with_env_dict` to pass an explicit `Dict[String, String]`.
-- `with_cli(args)` parses long flags (`--host val`, `--host=val`), boolean flags and negations (`--debug`, `--no-debug`), short flags and combined short booleans (`-p 8080`, `-dv`), nested dot paths (`--db.port=6432`), and comma-separated or repeated lists (`--tags=a,b --tags=c`).
-- `build()` consumes the builder and returns `T`. `build_validated()` runs recursive `Validatable` checks across the root struct and nested structs, reporting dot-paths such as `db.pool_size: must be in range [1, 256]`.
+Read the output against the layers. `name` and `max_conns` are defaults. `debug` and `db.host` come from TOML. The env layer replaced `db.port`, and the CLI replaced `db.pool_size`. The TOML `[db]` table did not reset the keys it left out.
 
-## Direct one-shot helpers
+`with_env_dict` takes a `Dict`. In a real service you call `with_env[prefix="APP_"]()`, which reads the process environment.
 
-When you do not need custom layer ordering, use the single-call helpers:
+## Order is the call order
+
+The numbering in the diagram is the conventional order. `Envo` has no fixed ranking of its own: whichever layer is applied last wins.
 
 ```mojo
-from envo import from_dotenv, from_dotenv_file, from_env, from_env_dict, load_config
+from envo import Envo
 
-var from_file_env_cli = load_config[AppConfig, prefix="APP_"]("config.toml", args=cli_args)
-var env_only = from_env[AppConfig, prefix="APP_"]()
-var dotenv_only = from_dotenv_file[AppConfig, prefix="APP_"](".env")
+
+@fieldwise_init
+struct Config(Defaultable, Movable):
+    var port: Int
+
+    def __init__(out self):
+        self.port = 8080
+
+
+def main() raises:
+    var usual = Envo[Config]()
+    usual.with_toml("port = 1000")
+    usual.with_dotenv("PORT=2000")
+    print(usual^.build().port)
+
+    var swapped = Envo[Config]()
+    swapped.with_dotenv("PORT=2000")
+    swapped.with_toml("port = 1000")
+    print(swapped^.build().port)
 ```
 
-## Redacted `Secret` and `*_FILE` mounts
+<!-- output -->
+```text
+2000
+1000
+```
 
-Wrap credentials in `Secret` so they never leak into logs, `print()` statements, `to_dotenv()`, or `morph.to_json()` snapshots:
+## Names across sources
+
+With `prefix="APP_"` and the default separator `"__"`:
+
+| Struct field | Config file key | Env var | CLI flag |
+| :--- | :--- | :--- | :--- |
+| `name` | `name` | `APP_NAME` | `--name` |
+| `max_conns` | `max_conns` | `APP_MAX_CONNS` | `--max-conns` |
+| `db.port` | `[db] port` | `APP_DB__PORT` | `--db.port` |
+| `db.pool_size` | `[db] pool_size` | `APP_DB__POOL_SIZE` | `--db.pool-size` |
+
+## Files and one-call helpers
+
+`with_file(path)` picks the parser from the name: `.toml`, `.yaml`/`.yml`, `.json` or `.env`. It raises on a missing file unless you pass `required=False`. `with_toml`, `with_yaml`, `with_json` and `with_dotenv` take strings instead.
+
+When the usual order is enough, one call does it:
+
+- `load_config[T](path, args=...)`: file, then process environment, then CLI
+- `from_env[T]()` and `from_env_dict[T](vars)`: defaults plus variables
+- `from_dotenv[T](text)` and `from_dotenv_file[T](path)`: defaults plus `.env`
 
 ```mojo
-from envo import Secret
+from std.collections import List
 
-var key = Secret("sk-live-12345")
-print(key)           # [REDACTED]
-print(key.expose())  # sk-live-12345
+from envo import (
+    Envo,
+    ScopedEnv,
+    from_dotenv,
+    from_dotenv_file,
+    from_env,
+    load_config,
+)
+
+
+@fieldwise_init
+struct Config(Defaultable, Movable):
+    var host: String
+    var port: Int
+
+    def __init__(out self):
+        self.host = "localhost"
+        self.port = 8080
+
+
+def main() raises:
+    with open("/tmp/envo_tut02.yaml", "w") as f:
+        f.write("host: from-yaml\nport: 1000\n")
+    with open("/tmp/envo_tut02.env", "w") as f:
+        f.write("APP_HOST=from-dotenv\n")
+
+    var env = ScopedEnv("APP_PORT", "2000")
+    env.remove("APP_HOST")
+    with env:
+        var args = List[String]()
+        args.append("--host=from-cli")
+        var a = load_config[Config, prefix="APP_"]("/tmp/envo_tut02.yaml", args=args^)
+        print("load_config:     ", a.host, a.port)
+
+        var b = from_env[Config, prefix="APP_"]()
+        print("from_env:        ", b.host, b.port)
+
+    var c = from_dotenv[Config]("PORT=3000")
+    print("from_dotenv:     ", c.host, c.port)
+
+    var d = from_dotenv_file[Config, prefix="APP_"]("/tmp/envo_tut02.env")
+    print("from_dotenv_file:", d.host, d.port)
+
+    var loader = Envo[Config]()
+    loader.with_json('{"port": 4000}')
+    loader.with_yaml("host: yaml-string")
+    loader.with_file("/tmp/envo_tut02_missing.toml", required=False)
+    var e = loader^.build()
+    print("strings:         ", e.host, e.port)
 ```
 
-For Docker Swarm and Kubernetes secret volumes, `envo` supports both explicit `Secret.from_file("/run/secrets/db_password")` and automatic `*_FILE` resolution in `with_env` / `from_env`:
-
-- If `APP_DB__PASSWORD` is unset and `APP_DB__PASSWORD_FILE=/run/secrets/db_password` is set, `envo` reads the file, trims a single trailing `\n` or `\r\n`, and assigns the `Secret`.
-- `to_dotenv(cfg)` emits `[REDACTED]` for `Secret` fields by default; pass `expose_secrets=True` only when intentionally writing credentials.
-
-## Generating `.env.example` and CLI/env help
-
-Because `envo` knows every field, prefix, separator, and default value at compile time, it can generate templates and help tables directly from your config struct:
-
-```mojo
-from envo import describe_env, env_help, env_template
-
-# Ready-to-commit .env.example template
-print(env_template[AppConfig, prefix="APP_"]())
-
-# Aligned CLI flag + env var + type + default table
-print(env_help[AppConfig, prefix="APP_"]("billing-api"))
-
-# Structured metadata list (field_path, env_var, cli_flag, type_name, is_secret, ...)
-var specs = describe_env[AppConfig, prefix="APP_"]()
+<!-- output -->
+```text
+load_config:      from-cli 2000
+from_env:         localhost 2000
+from_dotenv:      localhost 3000
+from_dotenv_file: from-dotenv 8080
+strings:          yaml-string 4000
 ```
+
+`load_config` and `from_env` do not run validation. [Chapter 4](04-validation.md) shows how to add it.
+
+## Common mistakes
+
+- Setting a variable to `""` to clear a value from a file. Empty variables are ignored, so the file's value stays.
+- Forgetting the prefix. `with_env[prefix="APP_"]()` never reads `PORT`, only `APP_PORT`.
+- Using one underscore for nesting. `APP_DB_PORT` is not `db.port`; `APP_DB__PORT` is.
+
+Next: [3. Secrets](03-secrets.md). The full signatures are in the [loader reference](https://ehsanmok.github.io/envo/envo/loader/index.html).
