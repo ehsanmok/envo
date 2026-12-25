@@ -129,8 +129,13 @@ With `prefix="APP_"` and the default nested separator `"__"`:
 | :--- | :--- |
 | [Overview](docs/index.md) | Package layout and capabilities |
 | [Getting started](docs/getting-started.md) | Installation from `mojo-forge`, five-minute tour, and local commands |
-| [1. Env vars and .env files](docs/tutorial/01-env-and-dotenv.md) | `getenv_as`, custom `EnvValue`, `ScopedEnv`, `.env` interpolation, `load_dotenv` |
-| [2. Layered config, secrets, and validation](docs/tutorial/02-layered-config.md) | `Envo[T]`, profiles, nested structs, `Secret` and `*_FILE`, `Validatable`, `env_template` and `env_help` |
+| [1. Env vars and .env files](docs/tutorial/01-env-and-dotenv.md) | `getenv_as`, custom `EnvValue`, `.env` interpolation, `load_dotenv` |
+| [2. Layered config](docs/tutorial/02-layered-config.md) | `Envo[T]`, layer order, nested structs, `load_config`, `from_env` |
+| [3. Secrets](docs/tutorial/03-secrets.md) | `Secret` redaction, `expose`, `*_FILE` mounts |
+| [4. Validation](docs/tutorial/04-validation.md) | `Validatable`, `build_validated`, field paths |
+| [5. Profiles](docs/tutorial/05-profiles.md) | `with_profile`, `with_dotenv_profile` |
+| [6. CLI flags and templates](docs/tutorial/06-cli-and-templates.md) | `with_cli`, `env_template`, `env_help`, `describe_env` |
+| [7. Testing with ScopedEnv](docs/tutorial/07-testing-with-scopedenv.md) | `ScopedEnv`, test isolation |
 | [Examples](docs/examples.md) | Catalog of all 5 runnable examples and Pixi tasks |
 | [Migrating from v0.2 to v1.0](docs/migration-v1.md) | Upgrade checklist from `v0.2.3` to `v1.0.0` |
 

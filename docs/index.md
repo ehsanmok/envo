@@ -29,8 +29,13 @@ You define a plain Mojo struct with `@fieldwise_init` and `Defaultable`, and `en
 | If you want to... | Start here |
 | :--- | :--- |
 | Install `envo` from `mojo-forge` and run your first config loader | [Getting started](getting-started.md) |
-| Parse typed env vars, isolate tests with `ScopedEnv`, and use `.env` interpolation | [1. Env vars and .env files](tutorial/01-env-and-dotenv.md) |
-| Layer files, profiles, `.env`, OS env, CLI flags, `Secret`, validation, and `.env.example` | [2. Layered config, secrets, and validation](tutorial/02-layered-config.md) |
+| Read typed env vars and parse or load `.env` files | [1. Env vars and .env files](tutorial/01-env-and-dotenv.md) |
+| Fill a struct from files, `.env`, env vars and CLI flags | [2. Layered config](tutorial/02-layered-config.md) |
+| Keep passwords out of logs and read mounted secret files | [3. Secrets](tutorial/03-secrets.md) |
+| Reject a bad configuration at startup | [4. Validation](tutorial/04-validation.md) |
+| Keep per-environment overrides | [5. Profiles](tutorial/05-profiles.md) |
+| Take CLI flags and generate `.env.example` and help text | [6. CLI flags and templates](tutorial/06-cli-and-templates.md) |
+| Test environment-driven code | [7. Testing with ScopedEnv](tutorial/07-testing-with-scopedenv.md) |
 | Run the bundled examples with Pixi tasks | [Examples](examples.md) |
 | Upgrade an existing `v0.2.x` project to `v1.0.0` | [Migrating from v0.2 to v1.0](migration-v1.md) |
 | Browse every module, struct, trait, and function signature | [API Reference](envo/index.html) |

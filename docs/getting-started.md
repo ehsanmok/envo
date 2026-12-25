@@ -125,4 +125,4 @@ pixi run -e dev format   # format with mojo format
 pixi run -e dev docs     # preview mojodoc documentation locally
 ```
 
-Next, read [1. Env vars and .env files](tutorial/01-env-and-dotenv.md) for typed single-variable access, custom `EnvValue` types, `ScopedEnv`, and `.env` variable expansion.
+Next, read [1. Env vars and .env files](tutorial/01-env-and-dotenv.md) for typed single-variable access, custom `EnvValue` types, and `.env` variable expansion. The tutorial has seven chapters and ends with testing.
