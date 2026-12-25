@@ -221,7 +221,7 @@ Options (CLI > env > file > defaults):
   --cache.ttl-sec  WORKER_CACHE__TTL_SEC  Int               [default: 300]
 ```
 
-The template is a starting point to edit, not a file to load unchanged:
+Edit the template before loading it, for two reasons:
 
 - `<secret>` is a placeholder. Loaded as it stands, the secret is the text `<secret>`.
 - A field whose default is empty (an empty string or list) produces `NAME=  # Type`. The `.env` parser reads `# Type` as the value of that line. Fill it in or delete the line.

@@ -154,4 +154,4 @@ ok
 - Creating a `ScopedEnv` and never entering it with `with`. No variable changes.
 - Running tests that edit the environment on several threads at once. The environment is one per process, and `ScopedEnv` does not lock it.
 
-That is the whole tutorial. Continue with the [examples](../examples.md) or the [API reference](https://ehsanmok.github.io/envo/envo/index.html).
+Continue with the [examples](../examples.md) or the [API reference](https://ehsanmok.github.io/envo/envo/index.html).

@@ -117,7 +117,7 @@ both:   from-the-variable
 
 The programs print exposed values only to show which source won.
 
-`_FILE` works for any field type, not only `Secret`. `with_env`, `with_env_dict` and the `.env` layers take `allow_file_suffix=False` to turn it off.
+`_FILE` also works for field types other than `Secret`. `with_env`, `with_env_dict` and the `.env` layers take `allow_file_suffix=False` to turn it off.
 
 ## Common mistakes
 

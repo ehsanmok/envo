@@ -121,6 +121,5 @@ A value that cannot be parsed (`WORKERS=many`) raises while its layer is applied
 ## Common mistakes
 
 - Calling `build()` and expecting the rules to run. Only `build_validated()` runs them.
-- Validating inside a layer. A later layer may still replace the value, which is why the check comes last.
 
 Next: [5. Profiles](05-profiles.md).

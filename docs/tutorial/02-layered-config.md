@@ -53,7 +53,7 @@ def main() raises:
     var env = Dict[String, String]()
     env["APP_DB__PORT"] = "6432"
     var args = List[String]()
-    args.append("--db.pool-size=32")
+    args.append("--max-conns=200")
 
     var loader = Envo[AppConfig]()
     loader.with_toml('debug = true\n\n[db]\nhost = "db.local"\nport = 7000\n')
@@ -73,13 +73,13 @@ def main() raises:
 ```text
 name:      billing-api
 debug:     True
-max_conns: 100
+max_conns: 200
 db.host:   db.local
 db.port:   6432
-db.pool:   32
+db.pool:   16
 ```
 
-Read the output against the layers. `name` and `max_conns` are defaults. `debug` and `db.host` come from TOML. The env layer replaced `db.port`, and the CLI replaced `db.pool_size`. The TOML `[db]` table did not reset the keys it left out.
+Read the output against the layers. `name` is a default. `debug` and `db.host` come from TOML. The env layer replaced `db.port`, and the CLI replaced `max_conns`. `db.pool_size` is still 16 because the TOML `[db]` table did not mention it.
 
 `with_env_dict` takes a `Dict`. In a real service you call `with_env[prefix="APP_"]()`, which reads the process environment.
 

@@ -71,29 +71,29 @@ from envo import ScopedEnv, environ, require_env, setenv, unsetenv
 
 def main() raises:
     # ScopedEnv removes both keys again when the block ends.
-    var env = ScopedEnv.unset("DEMO_TOKEN")
-    env.remove("DEMO_REGION")
+    var env = ScopedEnv.unset("ENVO_TUT_TOKEN")
+    env.remove("ENVO_TUT_REGION")
     with env:
         try:
-            _ = require_env("DEMO_TOKEN")
+            _ = require_env("ENVO_TUT_TOKEN")
         except e:
             print(e)
 
-        _ = setenv("DEMO_TOKEN", "abc123")
-        _ = setenv("DEMO_REGION", "eu")
-        print(require_env("DEMO_TOKEN"))
-        print(len(environ(prefix="DEMO_")), "DEMO_ variables")
+        _ = setenv("ENVO_TUT_TOKEN", "abc123")
+        _ = setenv("ENVO_TUT_REGION", "eu")
+        print(require_env("ENVO_TUT_TOKEN"))
+        print(len(environ(prefix="ENVO_TUT_")), "ENVO_TUT_ variables")
 
-        _ = unsetenv("DEMO_REGION")
-        print(len(environ(prefix="DEMO_")), "DEMO_ variable")
+        _ = unsetenv("ENVO_TUT_REGION")
+        print(len(environ(prefix="ENVO_TUT_")), "ENVO_TUT_ variable")
 ```
 
 <!-- output -->
 ```text
-envo: required environment variable 'DEMO_TOKEN' is not set
+envo: required environment variable 'ENVO_TUT_TOKEN' is not set
 abc123
-2 DEMO_ variables
-1 DEMO_ variable
+2 ENVO_TUT_ variables
+1 ENVO_TUT_ variable
 ```
 
 ## Typed reads
